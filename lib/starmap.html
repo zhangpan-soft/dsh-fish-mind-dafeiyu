@@ -1,0 +1,370 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大肥鱼的记忆星图</title>
+<style>
+  :root{
+    --bg:#070b14; --ink:#e8eefc; --dim:#8091b5; --line:rgba(126,160,220,.16);
+    --person:#7dd3fc; --fact:#a5b4fc; --event:#fbbf24; --feeling:#fb7185;
+    --topic:#5eead4; --card:rgba(14,22,38,.86);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:radial-gradient(1200px 800px at 70% -10%,#12203a 0%,#070b14 55%,#04060b 100%);color:var(--ink);font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
+  #stage{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%;cursor:grab}
+  canvas.dragging{cursor:grabbing}
+  .hud{position:fixed;left:20px;top:18px;z-index:5;pointer-events:none}
+  .hud h1{margin:0;font-size:17px;letter-spacing:.14em;font-weight:600}
+  .hud h1 span{color:var(--person)}
+  .hud p{margin:6px 0 0;color:var(--dim);font-size:12px;letter-spacing:.04em}
+  .stats{position:fixed;left:20px;bottom:18px;z-index:5;display:flex;gap:18px;color:var(--dim);font-size:12px}
+  .stats b{color:var(--ink);font-weight:600;font-size:15px;margin-right:4px}
+  .legend{position:fixed;right:18px;bottom:18px;z-index:5;display:flex;gap:14px;font-size:12px;color:var(--dim)}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .search{position:fixed;right:20px;top:18px;z-index:6;display:flex;gap:8px}
+  .search input{width:220px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(10,16,28,.8);color:var(--ink);outline:none;font-size:13px}
+  .search input:focus{border-color:rgba(125,211,252,.5)}
+  .search button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(10,16,28,.8);color:var(--dim);cursor:pointer}
+  .search button:hover{color:var(--ink);border-color:rgba(125,211,252,.4)}
+  #detail{position:fixed;right:18px;top:70px;width:308px;max-height:calc(100% - 150px);overflow:auto;z-index:7;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;backdrop-filter:blur(14px);display:none}
+  #detail.on{display:block}
+  #detail .k{font-size:11px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+  #detail h2{margin:6px 0 10px;font-size:15px;font-weight:600;line-height:1.5}
+  #detail .meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  #detail .tag{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+  #detail .body{font-size:13px;color:#c8d5ee;white-space:pre-wrap;word-break:break-word}
+  #detail .close{position:absolute;right:12px;top:10px;border:0;background:none;color:var(--dim);font-size:18px;cursor:pointer}
+  .empty{position:fixed;inset:0;display:none;place-items:center;z-index:4;pointer-events:none}
+  .empty.on{display:grid}
+  .empty div{max-width:420px;text-align:center;color:var(--dim);line-height:2}
+  .empty b{color:var(--ink);font-weight:600}
+  @media (max-width: 520px){
+    .hud h1{font-size:15px} .hud p{display:none} .search input{width:130px} .legend{display:none} .stats{gap:12px}
+  }
+  .err{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fca5a5;font-size:13px;display:none}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="sky"></canvas></div>
+
+<div class="hud">
+  <h1>鱼的<span>记忆星图</span></h1>
+  <p id="sub">她的长期记忆，从上下文窗口里拿出来，放在硬盘上</p>
+</div>
+
+<div class="search">
+  <input id="q" placeholder="找一条记忆…（关键词 / 人名）" autocomplete="off">
+  <button id="reset">复位</button>
+</div>
+
+<div class="stats" id="stats"></div>
+<div class="legend">
+  <span><i style="background:var(--person)"></i>人</span>
+  <span><i style="background:var(--fact)"></i>事实</span>
+  <span><i style="background:var(--event)"></i>事件</span>
+  <span><i style="background:var(--feeling)"></i>感受</span>
+  <span><i style="background:var(--topic)"></i>话题</span>
+</div>
+
+<div id="detail"><button class="close" id="close">×</button><div id="detailBody"></div></div>
+
+<div class="empty" id="empty"><div>
+  <b>星图还是空的。</b><br>
+  鱼还没跟谁聊过，记忆库里一条都没有。<br>
+  等她聊起来，这里会一颗一颗亮起来。
+</div></div>
+<div class="err" id="err"></div>
+
+<script>
+'use strict';
+/* 数据由宿主注入（静态预览）或现取（插件运行时） */
+const INLINE = /*__DATA__*/ null;
+
+const canvas = document.getElementById('sky');
+const ctx = canvas.getContext('2d');
+const elStats = document.getElementById('stats');
+const elDetail = document.getElementById('detail');
+const elDetailBody = document.getElementById('detailBody');
+const elEmpty = document.getElementById('empty');
+const elErr = document.getElementById('err');
+const elSub = document.getElementById('sub');
+
+const COLOR = { person:'#7dd3fc', fact:'#a5b4fc', event:'#fbbf24', feeling:'#fb7185', topic:'#5eead4' };
+const KIND_CN = { fact:'事实', event:'事件', feeling:'感受' };
+
+let W = 0, H = 0, DPR = 1;
+let nodes = [], edges = [], byId = new Map();
+let view = { x: 0, y: 0, k: 1 };
+let hover = null, selected = null, dragging = null;
+let needFrame = true;
+
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  needFrame = true;
+}
+window.addEventListener('resize', resize);
+
+function hash(s){ let h = 2166136261; for (let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h>>>0); }
+
+function setup(data){
+  const ns = (data.nodes || []).map((n, i) => ({
+    ...n,
+    x: 0, y: 0, vx: 0, vy: 0,
+    r: n.kind === 'person' ? 8 : n.kind === 'topic' ? 4.6 : 5.4,
+    seed: hash(String(n.id || i)),
+  }));
+  // 圆周撒点，避免初始重叠
+  const N = ns.length || 1;
+  ns.forEach((n, i) => {
+    const a = (i / N) * Math.PI * 2 + (n.seed % 100) / 100;
+    const rad = 90 + (n.seed % 240);
+    n.x = Math.cos(a) * rad; n.y = Math.sin(a) * rad;
+  });
+  nodes = ns;
+  byId = new Map(nodes.map(n => [n.id, n]));
+  edges = (data.edges || []).filter(e => byId.has(e.source) && byId.has(e.target));
+  document.getElementById('sub').textContent = data.subtitle || '她的长期记忆，从上下文窗口里拿出来，放在硬盘上';
+  elStats.innerHTML = '<span><b>' + (data.stats?.memories ?? 0) + '</b>条记忆</span>'
+    + '<span><b>' + (data.stats?.people ?? 0) + '</b>个人</span>'
+    + '<span><b>' + (data.stats?.topics ?? 0) + '</b>个话题</span>';
+  elEmpty.classList.toggle('on', nodes.length <= 1 && (data.stats?.memories ?? 0) === 0);
+  view = { x: W/2, y: H/2, k: 1 };
+  simulate(520);
+  fitView();
+  needFrame = true;
+}
+
+function fitView(){
+  if (!nodes.length) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const n of nodes){
+    minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x);
+    minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y);
+  }
+  const pad = 110;
+  const kx = (W - pad * 2) / Math.max(1, maxX - minX);
+  const ky = (H - pad * 2) / Math.max(1, maxY - minY);
+  const k = Math.max(0.22, Math.min(1.8, Math.min(kx, ky)));
+  view.k = k;
+  view.x = W / 2 - ((minX + maxX) / 2) * k;
+  view.y = H / 2 - ((minY + maxY) / 2) * k;
+}
+
+function simulate(iters){
+  for (let it = 0; it < iters; it++){
+    const alpha = 1 - it / iters;
+    for (let i = 0; i < nodes.length; i++){
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++){
+        const b = nodes[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d2 = dx*dx + dy*dy;
+        if (d2 < 1) { dx = (Math.random()-.5); dy = (Math.random()-.5); d2 = 1; }
+        if (d2 > 250000) continue;
+        const d = Math.sqrt(d2);
+        const rep = 3600 / d2;
+        const ux = dx / d, uy = dy / d;
+        a.vx -= ux * rep; a.vy -= uy * rep;
+        b.vx += ux * rep; b.vy += uy * rep;
+      }
+    }
+    for (const e of edges){
+      const a = byId.get(e.source), b = byId.get(e.target);
+      if (!a || !b) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const target = 108 + (e.len || 0);
+      const f = (d - target) * 0.014;
+      const ux = dx / d, uy = dy / d;
+      a.vx += ux * f; a.vy += uy * f;
+      b.vx -= ux * f; b.vy -= uy * f;
+    }
+    for (const n of nodes){
+      n.vx -= n.x * 0.0004 * alpha;
+      n.vy -= n.y * 0.0004 * alpha;
+      n.vx *= 0.88; n.vy *= 0.88;
+      n.x += Math.max(-14, Math.min(14, n.vx));
+      n.y += Math.max(-14, Math.min(14, n.vy));
+    }
+  }
+}
+
+function toScreen(n){
+  return { x: n.x * view.k + view.x, y: n.y * view.k + view.y };
+}
+
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+
+  // 星尘背景
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 140; i++){
+    const sx = ((i * 733) % 1000) / 1000 * W;
+    const sy = ((i * 977) % 1000) / 1000 * H;
+    ctx.fillStyle = i % 7 === 0 ? 'rgba(160,190,255,.35)' : 'rgba(120,150,210,.16)';
+    ctx.fillRect(sx, sy, 1.3, 1.3);
+  }
+  ctx.restore();
+
+  const k = view.k;
+  if (elEmpty.classList.contains('on')) return; // 空图只留星尘，别让唯一那颗人节点压在说明字上
+  // 边
+  ctx.lineWidth = 1;
+  for (const e of edges){
+    const a = byId.get(e.source), b = byId.get(e.target);
+    if (!a || !b) continue;
+    const p = toScreen(a), q = toScreen(b);
+    const hot = selected && (e.source === selected.id || e.target === selected.id);
+    if (hot){ ctx.strokeStyle = 'rgba(125,211,252,.55)'; ctx.lineWidth = 1.6; }
+    else { ctx.strokeStyle = 'rgba(120,155,220,' + (0.10 + Math.min(0.16, (e.w || 1) * 0.05)) + ')'; ctx.lineWidth = 1; }
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+
+  // 节点
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  for (const n of nodes){
+    const p = toScreen(n);
+    if (p.x < -80 || p.x > W + 80 || p.y < -80 || p.y > H + 80) continue;
+    const base = COLOR[n.kind] || '#a5b4fc';
+    const r = Math.max(1.8, n.r * Math.min(2.2, k));
+    const matched = q !== '' && String(n.label || '').toLowerCase().includes(q);
+    const isSel = selected && selected.id === n.id;
+    const glow = isSel ? 26 : matched ? 20 : (n.kind === 'person' ? 16 : 9);
+
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r + glow);
+    g.addColorStop(0, base);
+    g.addColorStop(0.35, hexA(base, .55));
+    g.addColorStop(1, hexA(base, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + glow, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = base;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+
+    if (n.kind === 'person'){ ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.stroke(); }
+
+    const showLabel = n.kind === 'person'
+      || (n.kind === 'topic' && (k > 0.65 || isSel || hover === n || matched))
+      || (n.kind !== 'person' && n.kind !== 'topic' && (k > 1.3 || isSel || hover === n || matched));
+    if (showLabel){
+      const text = String(n.label || n.id).slice(0, n.kind === 'person' ? 18 : 20);
+      ctx.font = (n.kind === 'person' ? '600 ' : '') + (n.kind === 'person' ? 13 : 10.5) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center';
+      if (n.kind !== 'person' && !isSel && !matched){
+        ctx.fillStyle = 'rgba(7,11,20,.72)';
+        const w = ctx.measureText(text).width;
+        ctx.fillRect(p.x - w / 2 - 3, p.y + r + 5, w + 6, 13);
+      }
+      ctx.fillStyle = isSel || matched ? '#f2f7ff' : 'rgba(200,214,238,.8)';
+      ctx.fillText(text, p.x, p.y + r + 15);
+    }
+  }
+  needFrame = true;
+}
+
+function hexA(hex, a){
+  const v = hex.replace('#','');
+  const r = parseInt(v.slice(0,2),16), g = parseInt(v.slice(2,4),16), b = parseInt(v.slice(4,6),16);
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+}
+
+function loop(){
+  if (needFrame){
+    needFrame = false;
+    draw();
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ── 交互 ── */
+function hit(ev){
+  const rect = canvas.getBoundingClientRect();
+  const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  let best = null, bestD = 18;
+  for (const n of nodes){
+    const p = toScreen(n);
+    const d = Math.hypot(p.x - mx, p.y - my);
+    if (d < Math.max(10, (n.r * Math.min(2.2, view.k)) + 7) && d < bestD){ best = n; bestD = d; }
+  }
+  return best;
+}
+
+canvas.addEventListener('mousemove', (ev) => {
+  if (dragging){
+    const rect = canvas.getBoundingClientRect();
+    dragging.x = (ev.clientX - rect.left - view.x) / view.k;
+    dragging.y = (ev.clientY - rect.top - view.y) / view.k;
+    needFrame = true; return;
+  }
+  const h = hit(ev);
+  if (h !== hover){ hover = h; needFrame = true; canvas.style.cursor = h ? 'pointer' : 'grab'; }
+});
+canvas.addEventListener('mousedown', (ev) => {
+  const h = hit(ev);
+  if (h){ dragging = h; canvas.classList.add('dragging'); }
+});
+window.addEventListener('mouseup', () => { dragging = null; canvas.classList.remove('dragging'); });
+canvas.addEventListener('click', (ev) => {
+  const h = hit(ev);
+  if (h) showDetail(h); else { selected = null; elDetail.classList.remove('on'); needFrame = true; }
+});
+canvas.addEventListener('wheel', (ev) => {
+  ev.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  const k2 = Math.max(0.18, Math.min(5, view.k * (ev.deltaY < 0 ? 1.12 : 0.89)));
+  view.x = mx - (mx - view.x) * (k2 / view.k);
+  view.y = my - (my - view.y) * (k2 / view.k);
+  view.k = k2; needFrame = true;
+}, { passive:false });
+
+document.getElementById('q').addEventListener('input', () => { needFrame = true; });
+document.getElementById('reset').addEventListener('click', () => {
+  document.getElementById('q').value = '';
+  selected = null; elDetail.classList.remove('on');
+  view = { x: W/2, y: H/2, k: 1 }; needFrame = true;
+});
+document.getElementById('close').addEventListener('click', () => { selected = null; elDetail.classList.remove('on'); needFrame = true; });
+
+function showDetail(n){
+  selected = n; needFrame = true;
+  const time = n.at ? new Date(n.at).toLocaleString('zh-CN', { hour12:false }) : '';
+  const tags = [];
+  if (n.kind === 'person') tags.push('人', n.stage ? ('关系：' + n.stage) : '');
+  if (n.kind === 'topic') tags.push('话题');
+  if (n.kind !== 'person' && n.kind !== 'topic') tags.push(KIND_CN[n.kind] || n.kind || '记忆');
+  if (n.importance) tags.push('重要度 ' + n.importance);
+  if (n.channel) tags.push(n.channel);
+  elDetailBody.innerHTML = '<div class="k">' + (n.kind === 'person' ? '人物' : n.kind === 'topic' ? '话题' : '记忆') + '</div>'
+    + '<h2>' + esc(n.label || n.id) + '</h2>'
+    + (time ? '<div class="k">' + esc(time) + '</div>' : '')
+    + '<div class="meta">' + tags.filter(Boolean).map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>'
+    + (n.text ? '<div class="body">' + esc(n.text) + '</div>' : '');
+  elDetail.classList.add('on');
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ── 启动 ── */
+async function boot(){
+  resize();
+  if (INLINE){ setup(INLINE); return; }
+  try{
+    const r = await fetch('/api/fish-star/graph', { cache:'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    setup(await r.json());
+  }catch(e){
+    elErr.style.display = 'block';
+    elErr.textContent = '星图数据没取到：' + (e && e.message ? e.message : e);
+  }
+}
+boot();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

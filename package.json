@@ -1,0 +1,19 @@
+{
+  "name": "dsh-fish-mind-dafeiyu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "给 dafeiyu-life（能刷抖音的大肥鱼）做的记忆星图：只读 long-term-memory / episodic / interests / emotional-state。",
+  "main": "lib/host.js",
+  "exports": {
+    ".": "./lib/host.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["lib", "cordis.patch.yml", "README.md", "LICENSE"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "inject": ["slots"], "external": ["react"] }
+  },
+  "engines": { "dsh": ">=0.2.1-rc.3", "node": ">=22.5.0" }
+}
