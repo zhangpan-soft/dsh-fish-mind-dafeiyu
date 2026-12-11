@@ -58,3 +58,17 @@ dsh plugin --profile desktop add /绝对路径/dsh-fish-mind-dafeiyu
 ## License
 
 MIT
+
+## 从插件市场安装
+
+在 DSH 的 **插件 → 发现 → 添加索引源** 里填：
+
+```
+https://raw.githubusercontent.com/zhangpan-soft/dsh-fish-mind-dafeiyu/main/index.json
+```
+
+国内访问 GitHub 慢的话可以用镜像：
+
+```
+https://cdn.jsdelivr.net/gh/zhangpan-soft/dsh-fish-mind-dafeiyu@main/index.json
+```

@@ -1,0 +1,84 @@
+{
+ "format": 1,
+ "title": {
+  "zh": "大肥鱼插件索引",
+  "en": "Dafeiyu Plugin Index"
+ },
+ "description": {
+  "zh": "给 dafeiyu-life 生态做的插件索引。",
+  "en": "Plugins for the dafeiyu-life stack."
+ },
+ "metadata": {
+  "categories": {
+   "dafeiyu": {
+    "title": {
+     "zh": "大肥鱼",
+     "en": "Dafeiyu"
+    }
+   }
+  },
+  "labels": {
+   "memory": {
+    "title": {
+     "zh": "记忆",
+     "en": "Memory"
+    }
+   },
+   "visual": {
+    "title": {
+     "zh": "可视化",
+     "en": "Visualization"
+    }
+   }
+  },
+  "sortKeys": {}
+ },
+ "plugins": [
+  {
+   "name": "dsh-fish-mind-dafeiyu",
+   "title": {
+    "zh": "大肥鱼记忆星图",
+    "en": "Dafeiyu Memory Star Map"
+   },
+   "description": {
+    "zh": "把 dafeiyu-life 的长期记忆、人生经历、兴趣和心情折成一张星图；按人分簇、可写人物备注，上下文超限时自动写回交接记忆，并接入 QQ 会话。只读原记忆库。",
+    "en": "A memory star map for dafeiyu-life: people clusters, per-person notes, context handover, and QQ intake. Read-only over the original memory stores."
+   },
+   "author": "zhangpan-soft",
+   "homepage": "https://github.com/zhangpan-soft/dsh-fish-mind-dafeiyu",
+   "repository": {
+    "url": "https://github.com/zhangpan-soft/dsh-fish-mind-dafeiyu"
+   },
+   "metadata": {
+    "category": "dafeiyu",
+    "keywords": [
+     "dafeiyu",
+     "memory",
+     "starmap",
+     "star-map",
+     "notes",
+     "qq",
+     "dsh-plugin"
+    ],
+    "labels": [
+     "memory",
+     "visual"
+    ]
+   },
+   "versions": [
+    {
+     "version": "0.1.0",
+     "publishTimestamp": 1796965831,
+     "source": {
+      "type": "git",
+      "url": "https://github.com/zhangpan-soft/dsh-fish-mind-dafeiyu",
+      "commit": "8156b351fe06dca8e18c09919ae2603f23fe016f"
+     },
+     "engines": {
+      "dsh": ">=0.2.1-rc.3"
+     }
+    }
+   ]
+  }
+ ]
+}
