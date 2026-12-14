@@ -1,9 +1,18 @@
 {
   "name": "dsh-fish-mind-dafeiyu",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "给 dafeiyu-life（能刷抖音的大肥鱼）做的记忆星图：只读 long-term-memory / episodic / interests / emotional-state。",
+  "homepage": "https://github.com/zhangpan-soft/dsh-fish-mind-dafeiyu",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhangpan-soft/dsh-fish-mind-dafeiyu.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zhangpan-soft/dsh-fish-mind-dafeiyu/issues"
+  },
   "main": "lib/host.js",
   "exports": {
     ".": "./lib/host.js",
