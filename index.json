@@ -67,15 +67,15 @@
    },
    "versions": [
     {
-     "version": "0.1.2",
-     "publishTimestamp": 1797239233,
+     "version": "0.1.3",
+     "publishTimestamp": 1797502883,
      "source": {
       "type": "git",
       "url": "https://github.com/zhangpan-soft/dsh-fish-mind-dafeiyu",
-      "commit": "8e926e7d791ef4328746f939e260bb62b79bcd76"
+      "commit": "1bb7661a8b64e9923ae646cbaa33682d4bf5e393"
      },
      "engines": {
-      "dsh": ">=0.2.1-rc.3"
+      "dsh": "^0.3.0-rc.2"
      }
     }
    ]
